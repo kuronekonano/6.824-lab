@@ -9,8 +9,9 @@ import (
 	"sync/atomic"
 )
 
-const Debug = 0
+const Debug = 0 // 调试标志，0表示关闭调试输出
 
+// DPrintf 调试输出函数，仅在 Debug > 0 时输出日志
 func DPrintf(format string, a ...interface{}) (n int, err error) {
 	if Debug > 0 {
 		log.Printf(format, a...)
@@ -19,81 +20,76 @@ func DPrintf(format string, a ...interface{}) (n int, err error) {
 }
 
 
+// Op 操作结构体，用于表示要执行的操作
+// 字段名必须以大写字母开头，否则 RPC 会失败
 type Op struct {
 	// Your definitions here.
 	// Field names must start with capital letters,
 	// otherwise RPC will break.
 }
 
+// KVServer 键值服务器结构体
 type KVServer struct {
-	mu      sync.Mutex
-	me      int
-	rf      *raft.Raft
-	applyCh chan raft.ApplyMsg
-	dead    int32 // set by Kill()
+	mu      sync.Mutex // 互斥锁，用于保护共享状态
+	me      int        // 当前服务器在 servers[] 中的索引
+	rf      *raft.Raft // Raft 共识算法实例
+	applyCh chan raft.ApplyMsg // Raft 应用消息通道
+	dead    int32 // 由 Kill() 设置的死亡标志
 
-	maxraftstate int // snapshot if log grows this big
+	maxraftstate int // 如果日志增长到这个大小就进行快照
 
 	// Your definitions here.
 }
 
 
+// Get 处理 Get 操作的 RPC 调用
 func (kv *KVServer) Get(args *GetArgs, reply *GetReply) {
 	// Your code here.
 }
 
+// PutAppend 处理 Put 或 Append 操作的 RPC 调用
 func (kv *KVServer) PutAppend(args *PutAppendArgs, reply *PutAppendReply) {
 	// Your code here.
 }
 
-//
-// the tester calls Kill() when a KVServer instance won't
-// be needed again. for your convenience, we supply
-// code to set rf.dead (without needing a lock),
-// and a killed() method to test rf.dead in
-// long-running loops. you can also add your own
-// code to Kill(). you're not required to do anything
-// about this, but it may be convenient (for example)
-// to suppress debug output from a Kill()ed instance.
-//
+// Kill 当 KVServer 实例不再需要时由测试程序调用
+// 为了方便，我们提供了设置 rf.dead 的代码（不需要锁）
+// 以及 killed() 方法来在长时间运行的循环中测试 rf.dead
+// 你也可以添加自己的代码到 Kill() 中
+// 你不需要对此做任何事情，但这可能很方便（例如）
+// 来抑制来自已 Kill() 实例的调试输出
 func (kv *KVServer) Kill() {
-	atomic.StoreInt32(&kv.dead, 1)
-	kv.rf.Kill()
+	atomic.StoreInt32(&kv.dead, 1) // 设置死亡标志
+	kv.rf.Kill() // 杀死 Raft 实例
 	// Your code here, if desired.
 }
 
+// killed 检查服务器是否已被杀死
 func (kv *KVServer) killed() bool {
-	z := atomic.LoadInt32(&kv.dead)
-	return z == 1
+	z := atomic.LoadInt32(&kv.dead) // 原子加载死亡标志
+	return z == 1 // 如果死亡标志为1则返回true
 }
 
-//
-// servers[] contains the ports of the set of
-// servers that will cooperate via Raft to
-// form the fault-tolerant key/value service.
-// me is the index of the current server in servers[].
-// the k/v server should store snapshots through the underlying Raft
-// implementation, which should call persister.SaveStateAndSnapshot() to
-// atomically save the Raft state along with the snapshot.
-// the k/v server should snapshot when Raft's saved state exceeds maxraftstate bytes,
-// in order to allow Raft to garbage-collect its log. if maxraftstate is -1,
-// you don't need to snapshot.
-// StartKVServer() must return quickly, so it should start goroutines
-// for any long-running work.
-//
+// StartKVServer 启动一个 KVServer 实例
+// servers[] 包含将通过 Raft 协作形成容错键值服务的一组服务器的端口
+// me 是当前服务器在 servers[] 中的索引
+// k/v 服务器应通过底层的 Raft 实现存储快照，Raft 应调用 persister.SaveStateAndSnapshot()
+// 来原子性地保存 Raft 状态和快照
+// 当 Raft 的保存状态超过 maxraftstate 字节时，k/v 服务器应进行快照，
+// 以便让 Raft 垃圾回收其日志。如果 maxraftstate 为 -1，则不需要快照
+// StartKVServer() 必须快速返回，因此应该为任何长时间运行的工作启动 goroutine
 func StartKVServer(servers []*labrpc.ClientEnd, me int, persister *raft.Persister, maxraftstate int) *KVServer {
-	// call labgob.Register on structures you want
-	// Go's RPC library to marshall/unmarshall.
+	// 调用 labgob.Register 注册你想要 Go 的 RPC 库编组/解组的结构体
 	labgob.Register(Op{})
 
 	kv := new(KVServer)
-	kv.me = me
-	kv.maxraftstate = maxraftstate
+	kv.me = me // 设置服务器索引
+	kv.maxraftstate = maxraftstate // 设置最大 Raft 状态大小
 
 	// You may need initialization code here.
 
-	kv.applyCh = make(chan raft.ApplyMsg)
-	kv.rf = raft.Make(servers, me, persister, kv.applyCh)
+	kv.applyCh = make(chan raft.ApplyMsg) // 创建应用消息通道
+	kv.rf = raft.Make(servers, me, persister, kv.applyCh) // 创建 Raft 实例
 
 	// You may need initialization code here.
 
